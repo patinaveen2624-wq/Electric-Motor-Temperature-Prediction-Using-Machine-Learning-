@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Motor Temperature AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Container */
+.container {
+    width: 90%;
+    max-width: 900px;
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(15px);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+
+/* Header */
+.header {
+    text-align: center;
+    color: white;
+    margin-bottom: 20px;
+}
+
+.header h1 {
+    font-weight: 600;
+}
+
+.header p {
+    font-size: 14px;
+    opacity: 0.8;
+}
+
+/* Form grid */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+/* Input box */
+.input-box {
+    display: flex;
+    flex-direction: column;
+}
+
+.input-box label {
+    color: white;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.input-box input {
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    outline: none;
+}
+
+/* Button */
+.btn {
+    margin-top: 20px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(to right, #00c6ff, #0072ff);
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.btn:hover {
+    transform: scale(1.05);
+}
+
+/* Result card */
+.result {
+    margin-top: 20px;
+    padding: 15px;
+    border-radius: 10px;
+    background: white;
+    text-align: center;
+}
+
+.safe { color: green; font-weight: bold; }
+.warn { color: orange; font-weight: bold; }
+.danger { color: red; font-weight: bold; }
+
+/* Loader */
+.loader {
+    display: none;
+    margin-top: 15px;
+}
+
+.loader div {
+    width: 10px;
+    height: 10px;
+    margin: 3px;
+    background: white;
+    border-radius: 50%;
+    display: inline-block;
+    animation: bounce 0.6s infinite alternate;
+}
+
+.loader div:nth-child(2) { animation-delay: 0.2s; }
+.loader div:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes bounce {
+    to { transform: translateY(-10px); }
+}
+
+/* Table */
+table, th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+}
+
+th {
+    background-color: #f2f2f2;
+}
+
+/* Responsive */
+@media(max-width: 600px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>⚡ Motor Temperature Predictor</h1>
+        <p>AI-based real-time monitoring system</p>
+    </div>
+
+    <form action="/predict" method="post" onsubmit="showLoader()">
+
+        <div class="form-grid">
+
+            <div class="input-box">
+                <label>Ambient Temperature</label>
+                <input type="number" step="any" name="ambient" required>
+            </div>
+
+            <div class="input-box">
+                <label>Coolant Temperature</label>
+                <input type="number" step="any" name="coolant" required>
+            </div>
+
+            <div class="input-box">
+                <label>Voltage (d-axis)</label>
+                <input type="number" step="any" name="u_d" required>
+            </div>
+
+            <div class="input-box">
+                <label>Voltage (q-axis)</label>
+                <input type="number" step="any" name="u_q" required>
+            </div>
+
+            <div class="input-box">
+                <label>Motor Speed</label>
+                <input type="number" step="any" name="motor_speed" required>
+            </div>
+
+            <div class="input-box">
+                <label>Current (d-axis)</label>
+                <input type="number" step="any" name="i_d" required>
+            </div>
+
+            <div class="input-box">
+                <label>Current (q-axis)</label>
+                <input type="number" step="any" name="i_q" required>
+            </div>
+
+        </div>
+
+        <button class="btn" type="submit">🚀 Predict Temperature</button>
+
+        <!-- Loader -->
+        <div class="loader" id="loader">
+            <div></div><div></div><div></div>
+        </div>
+
+    </form>
+
+    <!-- RESULT -->
+    {% if prediction_text %}
+    <div class="result">
+
+        <h3>{{ prediction_text }}</h3>
+
+        <p class="{{ alert_class }}">{{ alert_text }}</p>
+
+        <h4>Status: {{ status }}</h4>
+        {% if risk_value is defined %}
+<h4>🔥 Risk Level: {{ risk_value|round(2) }}%</h4>
+{% endif %}
+
+        <p><b>Reason:</b> {{ reason }}</p>
+
+        {% if graph %}
+        <img src="{{ graph }}" width="100%" style="margin-top:10px;">
+        {% endif %}
+
+        <br><br>
+        <a href="/download">
+            <button class="btn">📥 Download Report</button>
+        </a>
+
+    </div>
+    {% endif %}
+
+    <!-- HISTORY -->
+    {% if history %}
+    <div class="result">
+
+        <h3>📊 Recent Predictions</h3>
+
+        <table style="width:100%; border-collapse: collapse;">
+            <tr>
+                <th>Ambient</th>
+                <th>Coolant</th>
+                <th>Speed</th>
+                <th>Temp</th>
+            </tr>
+
+            {% for row in history %}
+            <tr>
+                <td>{{ row.ambient }}</td>
+                <td>{{ row.coolant }}</td>
+                <td>{{ row.motor_speed }}</td>
+                <td>{{ row.prediction }}</td>
+            </tr>
+            {% endfor %}
+
+        </table>
+
+    </div>
+    {% endif %}
+
+</div>
+
+<script>
+function showLoader() {
+    document.getElementById("loader").style.display = "block";
+}
+</script>
+
+</body>
+</html>
